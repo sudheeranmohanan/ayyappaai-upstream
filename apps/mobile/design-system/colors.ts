@@ -19,6 +19,8 @@ export const colors = {
   textPrimary: palette.primaryText,
   textSecondary: palette.silver,
   border: palette.graphite,
+  /** Not part of the approved brand palette; pending design review. */
+  error: '#F2A09A',
 } as const;
 
 export type ColorToken = keyof typeof colors;

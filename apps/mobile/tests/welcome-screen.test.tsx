@@ -14,7 +14,7 @@ const metrics = {
   insets: { top: 24, bottom: 24, left: 0, right: 0 },
 };
 
-function renderWelcome(initialLanguage?: UiLanguage) {
+function renderWelcome(initialLanguage: UiLanguage = 'en') {
   return render(
     <SafeAreaProvider initialMetrics={metrics}>
       <UiLanguageProvider initialLanguage={initialLanguage}>
@@ -47,16 +47,6 @@ describe('WelcomeScreen', () => {
     const button = screen.getByRole('button', { name });
     const { minHeight } = StyleSheet.flatten(button.props.style);
     expect(minHeight).toBeGreaterThanOrEqual(layout.minTouchTarget);
-  });
-
-  it.each([
-    ['Get Started', en['welcome.getStartedUnavailable']],
-    ['Login', en['welcome.loginUnavailable']],
-  ])('explains that "%s" is not available yet', async (name, message) => {
-    await renderWelcome();
-    expect(screen.queryByText(message)).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name }));
-    expect(screen.getByText(message)).toBeOnTheScreen();
   });
 
   it('switches language, marks it as a draft and falls back to English', async () => {

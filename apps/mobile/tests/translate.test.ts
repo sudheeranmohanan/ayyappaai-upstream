@@ -28,3 +28,22 @@ describe('translate', () => {
     expect(drafts).toEqual(['ml', 'ta', 'hi', 'kn', 'te']);
   });
 });
+
+describe('placeholders', () => {
+  it('are filled in', () => {
+    expect(translate('en', 'auth.otp.resendIn', { seconds: 5 }).text).toBe('Resend code in 5s');
+  });
+
+  it('match the English text in every translation', () => {
+    const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
+    for (const { code } of languages) {
+      for (const key of Object.keys(en) as TranslationKey[]) {
+        expect([code, key, placeholders(translate(code, key).text)]).toEqual([
+          code,
+          key,
+          placeholders(en[key]),
+        ]);
+      }
+    }
+  });
+});
