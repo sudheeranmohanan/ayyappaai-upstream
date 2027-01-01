@@ -102,9 +102,9 @@ English (`en`), Malayalam (`ml`), Tamil (`ta`), Hindi (`hi`), Kannada (`kn`), Te
 
 - **M1:** Expo foundation, design system, welcome screen, localization foundation, Android preview.
 - **M2:** Registration, login and verification UI using isolated mocks; no invented production auth contract.
-- **M3:** SDK-backed authentication and session behavior when approved contract exists.
-- **M4:** Mobile AI Chat Console.
-- **M5:** Streaming, history and contextual cards.
+- **M3:** Mobile AI Chat Console with progressive replies, history and contextual cards, using isolated mocks.
+- **M4:** SDK-backed authentication and session behavior when approved contract exists.
+- **M5:** Merged into M3. The number is left unused so that M6–M10 keep theirs.
 - **M6:** Conversational trip creation.
 - **M7:** Pilgrim and group management.
 - **M8:** Photos and Trip Workspace.
@@ -115,4 +115,11 @@ For each milestone: inspect, implement only approved scope, run relevant checks,
 
 ## 11. Current checkpoint note
 
-M1 was reported implemented on `feature/mobile-foundation` with automated checks passing, but **physical Android testing and committing/pushing were outstanding** in the report. Verify actual repository state before taking further action.
+As of 2027-01-01:
+
+- **M1** is merged into `develop`.
+- **M2** is committed on `feature/authentication-ui`, not pushed.
+- **M3** is committed on `feature/chat-console`, which is based on the M2 commit, not pushed.
+- Automated checks pass for all three. **Physical Android testing is not confirmed for any of them.**
+
+Verify actual repository state before taking further action.

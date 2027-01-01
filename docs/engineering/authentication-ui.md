@@ -6,7 +6,7 @@ Registration, login and code verification for the mobile app, running on **mock 
 
 ```text
 Welcome ─┬─ Register ─┐
-         └─ Login ────┴─ Verify ── Chat Console (placeholder) ── Log out ── Welcome
+         └─ Login ────┴─ Verify ── Chat Console ── Log out ── Welcome
 ```
 
 - Register and Login replace each other, so Back always returns to Welcome.
@@ -91,7 +91,7 @@ Start the app as described in [mobile-setup.md](mobile-setup.md), then check:
 - [ ] After 5 minutes, `1234` is rejected until a new code is requested.
 - [ ] The Android back button goes Verify → form → Welcome.
 - [ ] On the Chat Console, the back button leaves the app instead of returning to Verify.
-- [ ] Log out returns to Welcome, and Back doesn't reopen the Chat Console.
+- [ ] Options → Log out returns to Welcome, and Back doesn't reopen the Chat Console.
 - [ ] The chosen language is kept after closing and reopening the app.
 - [ ] TalkBack reads field names, errors, the code field and the resend button.
 - [ ] Nothing is cut off with the largest system font size.

@@ -1,51 +1,27 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { act, fireEvent, renderRouter, screen, testRouter } from 'expo-router/testing-library';
+import { fireEvent, screen, testRouter } from 'expo-router/testing-library';
 
 import { en } from '@/i18n/locales/en';
 import { ml } from '@/i18n/locales/ml';
 import { mockAuthConfig } from '@/integrations/auth/mock/mock-auth-adapter';
 
+import {
+  advance,
+  button,
+  enterCode,
+  open,
+  PHONE,
+  press,
+  setUpMockedApp,
+  submitLogin,
+  type,
+} from './support/journey';
+
 // Runs the real routes, guards and mock adapter together.
 
 const NAME = 'അയ്യപ്പൻ Nair';
-const PHONE = '9876543210';
 
-const advance = (ms: number) => act(async () => void (await jest.advanceTimersByTimeAsync(ms)));
-const button = (name: string | RegExp) => screen.getByRole('button', { name });
-const press = async (name: string | RegExp) => {
-  await fireEvent.press(button(name));
-  await advance(0);
-};
-const type = (label: string, text: string) =>
-  fireEvent.changeText(screen.getByLabelText(label), text);
-
-async function open(initialUrl = '/') {
-  await renderRouter('./app', { initialUrl });
-  await advance(1000);
-}
-
-async function submitLogin() {
-  await press('Login');
-  await type('Mobile number', PHONE);
-  await press('Continue');
-  await advance(mockAuthConfig.latencyMs);
-}
-
-async function enterCode(code: string) {
-  await type('Verification code', code);
-  await press('Verify');
-  await advance(mockAuthConfig.latencyMs);
-}
-
-beforeEach(async () => {
-  jest.useFakeTimers();
-  process.env.EXPO_PUBLIC_AUTH_MODE = 'mock';
-  await AsyncStorage.clear();
-});
-afterEach(() => {
-  jest.useRealTimers();
-  delete process.env.EXPO_PUBLIC_AUTH_MODE;
-});
+setUpMockedApp();
 
 describe('registration', () => {
   it('verifies the number and opens the chat console', async () => {
@@ -102,6 +78,7 @@ describe('login', () => {
     expect(screen).toHavePathname('/chat');
     expect(testRouter.canGoBack()).toBe(false);
 
+    await press('Options');
     await press('Log out');
     expect(screen).toHavePathname('/');
     expect(testRouter.canGoBack()).toBe(false);

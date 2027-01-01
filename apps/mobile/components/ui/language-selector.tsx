@@ -45,38 +45,50 @@ export function LanguageSelector({
       </Pressable>
 
       <BottomSheet visible={open} onClose={close} title={label} closeLabel={closeLabel}>
-        <ScrollView accessibilityRole="radiogroup" alwaysBounceVertical={false}>
-          {options.map((option) => {
-            const checked = option.code === selected;
-            return (
-              <Pressable
-                key={option.code}
-                accessibilityRole="radio"
-                accessibilityLabel={option.englishName}
-                accessibilityState={{ checked }}
-                onPress={() => {
-                  onSelect(option.code);
-                  close();
-                }}
-                style={({ pressed }) => [styles.option, pressed && styles.pressed]}
-              >
-                <AppText language={option.code} color={checked ? 'accent' : 'textPrimary'}>
-                  {option.nativeName}
-                </AppText>
-                <View style={styles.optionDetail}>
-                  {option.code !== DEFAULT_UI_LANGUAGE && (
-                    <AppText variant="caption" color="textSecondary">
-                      {option.englishName}
-                    </AppText>
-                  )}
-                  {checked && <View testID="selected-mark" style={styles.selectedMark} />}
-                </View>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+        <LanguageOptions
+          options={options}
+          selected={selected}
+          onSelect={(language) => {
+            onSelect(language);
+            close();
+          }}
+        />
       </BottomSheet>
     </>
+  );
+}
+
+type LanguageOptionsProps = Pick<LanguageSelectorProps, 'options' | 'selected' | 'onSelect'>;
+
+export function LanguageOptions({ options, selected, onSelect }: LanguageOptionsProps) {
+  return (
+    <ScrollView accessibilityRole="radiogroup" alwaysBounceVertical={false}>
+      {options.map((option) => {
+        const checked = option.code === selected;
+        return (
+          <Pressable
+            key={option.code}
+            accessibilityRole="radio"
+            accessibilityLabel={option.englishName}
+            accessibilityState={{ checked }}
+            onPress={() => onSelect(option.code)}
+            style={({ pressed }) => [styles.option, pressed && styles.pressed]}
+          >
+            <AppText language={option.code} color={checked ? 'accent' : 'textPrimary'}>
+              {option.nativeName}
+            </AppText>
+            <View style={styles.optionDetail}>
+              {option.code !== DEFAULT_UI_LANGUAGE && (
+                <AppText variant="caption" color="textSecondary">
+                  {option.englishName}
+                </AppText>
+              )}
+              {checked && <View testID="selected-mark" style={styles.selectedMark} />}
+            </View>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
   );
 }
 
