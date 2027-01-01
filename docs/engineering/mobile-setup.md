@@ -30,7 +30,7 @@ npm run start:tunnel
 2. In Expo Go, choose **Scan QR code** and scan it.
 3. The first load takes longer while the bundle builds.
 
-Sign-in uses mock authentication in development, with the code `1234`. See [authentication-ui.md](authentication-ui.md) for how it works and a testing checklist.
+Sign-in uses mock authentication in development, with the code `1234`. The Chat Console uses sample replies. See [authentication-ui.md](authentication-ui.md) and [chat-console.md](chat-console.md) for how they work and for testing checklists.
 
 Press `Ctrl+C` to stop. While the tunnel is running, anyone with its URL can load the development build.
 
@@ -58,7 +58,7 @@ If the phone and development machine share a network, `npm start` works without 
 | `components/ui/` | Reusable interface components |
 | `design-system/` | Colour, typography and spacing tokens |
 | `i18n/` | Interface languages, text catalogs and fallback |
-| `integrations/` | Boundaries to outside systems. Holds the authentication adapter interface and its development mock |
+| `integrations/` | Boundaries to outside systems. Holds the authentication and conversation adapter interfaces and their development mocks |
 | `hooks/` | Shared hooks and font loading |
 | `assets/` | App icon and splash images |
 | `tests/` | Automated tests |
@@ -77,7 +77,7 @@ Manrope and DM Sans load at startup. Each Noto Sans font loads when its language
 ## Known limitations
 
 - Sign-in is a development mock. Release builds can't sign in until the Mobile SDK is integrated.
-- The Chat Console is a placeholder.
+- Chat replies are samples, and conversations are lost when the app closes. Release builds can't reply until the Mobile SDK is integrated.
 - The app icon and splash image are placeholders until brand artwork is approved.
 - `package.json` overrides `react-dom` to match Expo's React version. Without it, npm can't resolve the dependencies. Review the override at each SDK upgrade.
 - EAS Build is not configured.
