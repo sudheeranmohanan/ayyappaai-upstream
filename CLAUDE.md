@@ -117,9 +117,8 @@ For each milestone: inspect, implement only approved scope, run relevant checks,
 
 As of 2027-01-01:
 
-- **M1** is merged into `develop`.
-- **M2** is committed on `feature/authentication-ui`, not pushed.
-- **M3** is committed on `feature/chat-console`, which is based on the M2 commit, not pushed.
+- **M1**, **M2** and **M3** are complete in code and promoted through `develop` and `uat` to `main`.
+- Authentication and chat replies are development mocks. Release builds refuse both until the Mobile SDK is integrated.
 - Automated checks pass for all three. **Physical Android testing is not confirmed for any of them.**
 
 Verify actual repository state before taking further action.
