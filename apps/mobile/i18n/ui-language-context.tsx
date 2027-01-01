@@ -1,36 +1,65 @@
-import { createContext, use, useMemo, useState, type PropsWithChildren } from 'react';
+import {
+  createContext,
+  use,
+  useEffect,
+  useMemo,
+  useState,
+  type PropsWithChildren,
+} from 'react';
 
 import { DEFAULT_UI_LANGUAGE, type UiLanguage } from './languages';
 import type { TranslationKey } from './locales/en';
-import { translate, type Translation } from './translate';
+import { translate, type Translation, type TranslationParams } from './translate';
+import { loadUiLanguage, saveUiLanguage } from './ui-language-storage';
 
 interface UiLanguageContextValue {
   uiLanguage: UiLanguage;
   setUiLanguage: (language: UiLanguage) => void;
-  t: (key: TranslationKey) => Translation;
+  t: (key: TranslationKey, params?: TranslationParams) => Translation;
 }
 
 const UiLanguageContext = createContext<UiLanguageContextValue | null>(null);
 
 interface UiLanguageProviderProps extends PropsWithChildren {
+  /** Skips restoring the saved language. */
   initialLanguage?: UiLanguage;
 }
 
-/** Holds the interface language for this session. It is not saved between launches yet. */
-export function UiLanguageProvider({
-  initialLanguage = DEFAULT_UI_LANGUAGE,
-  children,
-}: UiLanguageProviderProps) {
-  const [uiLanguage, setUiLanguage] = useState<UiLanguage>(initialLanguage);
-  const value = useMemo(
-    () => ({
-      uiLanguage,
-      setUiLanguage,
-      t: (key: TranslationKey) => translate(uiLanguage, key),
-    }),
+/** Holds the interface language and remembers it on this device. */
+export function UiLanguageProvider({ initialLanguage, children }: UiLanguageProviderProps) {
+  const [uiLanguage, setUiLanguage] = useState<UiLanguage | null>(initialLanguage ?? null);
+  const restoring = uiLanguage === null;
+
+  useEffect(() => {
+    if (!restoring) {
+      return;
+    }
+    let active = true;
+    void loadUiLanguage().then((saved) => {
+      if (active) {
+        setUiLanguage(saved ?? DEFAULT_UI_LANGUAGE);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [restoring]);
+
+  const value = useMemo<UiLanguageContextValue | null>(
+    () =>
+      uiLanguage && {
+        uiLanguage,
+        setUiLanguage: (language) => {
+          setUiLanguage(language);
+          void saveUiLanguage(language);
+        },
+        t: (key, params) => translate(uiLanguage, key, params),
+      },
     [uiLanguage],
   );
-  return <UiLanguageContext value={value}>{children}</UiLanguageContext>;
+
+  // The splash screen still covers the app here, so the wrong language never shows.
+  return value && <UiLanguageContext value={value}>{children}</UiLanguageContext>;
 }
 
 export function useUiLanguage(): UiLanguageContextValue {

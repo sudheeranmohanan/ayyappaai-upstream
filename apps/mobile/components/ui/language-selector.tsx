@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { colors } from '@/design-system/colors';
 import { layout, radii, spacing } from '@/design-system/spacing';
@@ -8,18 +7,25 @@ import { DEFAULT_UI_LANGUAGE, type LanguageInfo, type UiLanguage } from '@/i18n/
 import type { Translation } from '@/i18n/translate';
 
 import { AppText } from './app-text';
+import { BottomSheet } from './bottom-sheet';
 
 interface LanguageSelectorProps {
   label: Translation;
+  closeLabel: Translation;
   options: readonly LanguageInfo[];
   selected: UiLanguage;
   onSelect: (language: UiLanguage) => void;
 }
 
 /** A compact button that opens a sheet listing the available interface languages. */
-export function LanguageSelector({ label, options, selected, onSelect }: LanguageSelectorProps) {
+export function LanguageSelector({
+  label,
+  closeLabel,
+  options,
+  selected,
+  onSelect,
+}: LanguageSelectorProps) {
   const [open, setOpen] = useState(false);
-  const insets = useSafeAreaInsets();
   const current = options.find((option) => option.code === selected);
   const close = () => setOpen(false);
 
@@ -38,69 +44,38 @@ export function LanguageSelector({ label, options, selected, onSelect }: Languag
         <View style={styles.chevron} />
       </Pressable>
 
-      <Modal
-        visible={open}
-        transparent
-        animationType="fade"
-        onRequestClose={close}
-        statusBarTranslucent
-        navigationBarTranslucent
-      >
-        <View style={styles.overlay}>
-          {/* Screen readers close the sheet with the back gesture or by choosing a language. */}
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={close}
-            accessible={false}
-            importantForAccessibility="no"
-          />
-          <View
-            accessibilityViewIsModal
-            onAccessibilityEscape={close}
-            style={[styles.sheet, { paddingBottom: insets.bottom + spacing.md }]}
-          >
-            <AppText
-              accessibilityRole="header"
-              variant="label"
-              color="textSecondary"
-              language={label.language}
-              style={styles.sheetTitle}
-            >
-              {label.text}
-            </AppText>
-            <ScrollView accessibilityRole="radiogroup" alwaysBounceVertical={false}>
-              {options.map((option) => {
-                const checked = option.code === selected;
-                return (
-                  <Pressable
-                    key={option.code}
-                    accessibilityRole="radio"
-                    accessibilityLabel={option.englishName}
-                    accessibilityState={{ checked }}
-                    onPress={() => {
-                      onSelect(option.code);
-                      close();
-                    }}
-                    style={({ pressed }) => [styles.option, pressed && styles.pressed]}
-                  >
-                    <AppText language={option.code} color={checked ? 'accent' : 'textPrimary'}>
-                      {option.nativeName}
+      <BottomSheet visible={open} onClose={close} title={label} closeLabel={closeLabel}>
+        <ScrollView accessibilityRole="radiogroup" alwaysBounceVertical={false}>
+          {options.map((option) => {
+            const checked = option.code === selected;
+            return (
+              <Pressable
+                key={option.code}
+                accessibilityRole="radio"
+                accessibilityLabel={option.englishName}
+                accessibilityState={{ checked }}
+                onPress={() => {
+                  onSelect(option.code);
+                  close();
+                }}
+                style={({ pressed }) => [styles.option, pressed && styles.pressed]}
+              >
+                <AppText language={option.code} color={checked ? 'accent' : 'textPrimary'}>
+                  {option.nativeName}
+                </AppText>
+                <View style={styles.optionDetail}>
+                  {option.code !== DEFAULT_UI_LANGUAGE && (
+                    <AppText variant="caption" color="textSecondary">
+                      {option.englishName}
                     </AppText>
-                    <View style={styles.optionDetail}>
-                      {option.code !== DEFAULT_UI_LANGUAGE && (
-                        <AppText variant="caption" color="textSecondary">
-                          {option.englishName}
-                        </AppText>
-                      )}
-                      {checked && <View testID="selected-mark" style={styles.selectedMark} />}
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
+                  )}
+                  {checked && <View testID="selected-mark" style={styles.selectedMark} />}
+                </View>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </BottomSheet>
     </>
   );
 }
@@ -127,23 +102,6 @@ const styles = StyleSheet.create({
     transform: [{ rotate: '45deg' }],
   },
   pressed: { opacity: 0.7 },
-  overlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
-  },
-  sheet: {
-    width: '100%',
-    maxWidth: layout.maxContentWidth,
-    maxHeight: '80%',
-    paddingTop: spacing.lg,
-    paddingHorizontal: spacing.lg,
-    borderTopLeftRadius: spacing.lg,
-    borderTopRightRadius: spacing.lg,
-    backgroundColor: colors.surface,
-  },
-  sheetTitle: { marginBottom: spacing.sm },
   option: {
     minHeight: layout.buttonHeight,
     flexDirection: 'row',

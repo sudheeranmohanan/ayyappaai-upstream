@@ -30,6 +30,8 @@ npm run start:tunnel
 2. In Expo Go, choose **Scan QR code** and scan it.
 3. The first load takes longer while the bundle builds.
 
+Sign-in uses mock authentication in development, with the code `1234`. See [authentication-ui.md](authentication-ui.md) for how it works and a testing checklist.
+
 Press `Ctrl+C` to stop. While the tunnel is running, anyone with its URL can load the development build.
 
 The script runs `npx expo start --tunnel ngrok`, which needs no account. In SDK 58, plain `npx expo start --tunnel` uses Expo's own tunnel and fails until you run `npx expo login`.
@@ -56,11 +58,12 @@ If the phone and development machine share a network, `npm start` works without 
 | `components/ui/` | Reusable interface components |
 | `design-system/` | Colour, typography and spacing tokens |
 | `i18n/` | Interface languages, text catalogs and fallback |
+| `integrations/` | Boundaries to outside systems. Holds the authentication adapter interface and its development mock |
 | `hooks/` | Shared hooks and font loading |
 | `assets/` | App icon and splash images |
 | `tests/` | Automated tests |
 
-Folders for authentication, conversation, trips, pilgrims and integrations will be added with their first real code. There is no SDK adapter yet, because the Mobile SDK's package name and interfaces are not confirmed.
+Folders for trips and pilgrims will be added with their first real code. There is no SDK adapter yet, because the Mobile SDK's package name and interfaces are not confirmed.
 
 ## Interface text and languages
 
@@ -69,12 +72,12 @@ Folders for authentication, conversation, trips, pilgrims and integrations will 
 - Malayalam, Tamil, Hindi, Kannada and Telugu are unreviewed drafts, and the app says so when one is selected. After a fluent speaker approves a catalog, set its `translationStatus` to `reviewed` in `i18n/languages.ts`.
 - The interface language is separate from the language used to talk with the assistant. Don't derive one from the other.
 
-Manrope and DM Sans load at startup. Each Noto Sans font loads when its language is selected. Text uses the phone's own font until then, or if loading fails.
+Manrope and DM Sans load at startup. Each Noto Sans font loads when its language is selected. Text uses the phone's own font until then, or if loading fails. The chosen language is saved on the device.
 
 ## Known limitations
 
-- **Get Started** and **Login** show a message that the feature isn't available yet.
-- The selected language resets to English when the app restarts.
+- Sign-in is a development mock. Release builds can't sign in until the Mobile SDK is integrated.
+- The Chat Console is a placeholder.
 - The app icon and splash image are placeholders until brand artwork is approved.
 - `package.json` overrides `react-dom` to match Expo's React version. Without it, npm can't resolve the dependencies. Review the override at each SDK upgrade.
 - EAS Build is not configured.

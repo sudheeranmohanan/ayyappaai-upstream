@@ -14,8 +14,21 @@ export interface Translation {
   language: UiLanguage;
 }
 
-/** Looks up a key, falling back to English when the catalog has no entry. */
-export function translate(language: UiLanguage, key: TranslationKey): Translation {
-  const text = catalogs[language][key];
-  return text ? { text, language } : { text: en[key], language: DEFAULT_UI_LANGUAGE };
+export type TranslationParams = Record<string, string | number>;
+
+/**
+ * Looks up a key, falling back to English when the catalog has no entry, and
+ * replaces `{name}` placeholders with `params.name`.
+ */
+export function translate(
+  language: UiLanguage,
+  key: TranslationKey,
+  params: TranslationParams = {},
+): Translation {
+  const localized = catalogs[language][key];
+  const template = localized || en[key];
+  return {
+    text: template.replace(/\{(\w+)\}/g, (match, name: string) => String(params[name] ?? match)),
+    language: localized ? language : DEFAULT_UI_LANGUAGE,
+  };
 }
