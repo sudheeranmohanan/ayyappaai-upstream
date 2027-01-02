@@ -119,7 +119,7 @@ As of 2027-01-02:
 
 - **M1** to **M4** are complete in code and promoted through `develop` and `uat` to `main`.
 - Authentication and chat replies are development mocks. Release builds refuse both until the Mobile SDK is integrated, except the `internal-test` APK (`docs/engineering/internal-test-apk.md`).
-- The `internal-test` APK was built on 2027-01-02 (version code 3). Running it on a phone has not been confirmed. The owner approved its use of mocks as an exception for now.
+- The `internal-test` APK was built on 2027-01-02 (version code 3). Running it on a phone has not been confirmed. The owner approved its use of mocks, and its public download from ayyappaai.com, as exceptions for now.
 - Automated checks pass for all four. The owner reported M3 working on a phone, but **the Android checklists have not been confirmed for any milestone.**
 
 Verify actual repository state before taking further action.

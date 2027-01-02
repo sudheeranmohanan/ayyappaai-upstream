@@ -1,6 +1,6 @@
 # Internal testing APK
 
-A standalone Android app for testers. It runs without Expo Go, a computer or a backend, using the same mock sign-in and sample replies as development. **It is not a production release. Don't publish it or give it to pilgrims.**
+A standalone Android app for testers. It runs without Expo Go, a computer or a backend, using the same mock sign-in and sample replies as development. **It is not a production release.** Don't publish it anywhere except the [approved website download](#website-download).
 
 ## Build it
 
@@ -31,6 +31,15 @@ curl -L -o ayyappaai.apk "<artifact URL from the build output>"
 4. Open **AyyappaAI**, enter a valid mobile number such as `9876543210`, and use the code `1234`.
 
 Then follow the checklists in [authentication-ui.md](authentication-ui.md) and [chat-console.md](chat-console.md). Later builds install over earlier ones.
+
+## Website download
+
+**Approved exception (owner, 2027-01-02):** version code 3 is public at <https://ayyappaai.com/downloads/ayyappaai.apk>, behind the site's **Download Android** button. Anyone can install it and sign in with `1234`, and the replies are samples. This approval doesn't cover app stores or other sites.
+
+- SHA-256: `faaa38e5b268772ca27f73f016bc0625ca5e66adb4ee56d198afdd3a528cb1cd`
+- The file is `downloads/ayyappaai.apk` in the website folder on the server. Upload a new build under a temporary name, check its SHA-256, then rename it.
+- To withdraw the app, delete that file. Copies already installed keep working.
+- Replace it with the real release when one exists.
 
 ## How the mocks stay out of production
 
