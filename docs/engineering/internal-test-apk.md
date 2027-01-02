@@ -4,17 +4,18 @@ A standalone Android app for testers. It runs without Expo Go, a computer or a b
 
 ## Build it
 
-You need a free [Expo account](https://expo.dev/signup). The app is built on Expo's servers from the files in your working folder, including changes that aren't committed. Commit first, so that the build can be traced to a commit.
+You need an [Expo account](https://expo.dev/signup) with access to the `ayyappa-ai` organization. The app is built on Expo's servers from the files in your working folder, including changes that aren't committed. Commit first, so that the build can be traced to a commit.
 
 ```bash
 cd apps/mobile
 npx eas-cli login
-npx eas-cli init
 npx eas-cli build --platform android --profile internal-test
 ```
 
-- `init` is needed once. It creates the project in your Expo account and adds its ID to `app.json`. Commit that change. The ID isn't a secret.
-- At the first build, answer **Yes** to generating a new Android keystore. Expo keeps it. Don't add a keystore to the repository.
+- The app is already linked to the Expo project `@ayyappa-ai/ayyappa-ai` in `app.json`. The project ID isn't a secret.
+- Expo created the signing keystore at the first build and keeps it. Don't add a keystore to the repository.
+- Keep `react-native-worklets`, `react-native-reanimated` and `react-native-gesture-handler` in `package.json`, at the versions `npx expo install` picks. Without them npm installs newer versions that don't compile with this Expo SDK. Expo Go doesn't show the problem.
+- Expo warns about a Gradle advisory, [GHSA-586q-8676-p43g](https://github.com/gradle/gradle/security/advisories/GHSA-586q-8676-p43g). It affects only builds with precompiled script plugins. As of 2027-01-02 this app and the Expo and React Native build plugins have none. Don't change the Gradle version alone: that breaks an SDK 58 build. Check again when upgrading the Expo SDK.
 
 When the build finishes, download it under the expected name:
 
@@ -32,6 +33,8 @@ curl -L -o ayyappaai.apk "<artifact URL from the build output>"
 Then follow the checklists in [authentication-ui.md](authentication-ui.md) and [chat-console.md](chat-console.md). Later builds install over earlier ones.
 
 ## How the mocks stay out of production
+
+**Approved exception (owner, 2027-01-02):** the `internal-test` APK may use mock sign-in and sample replies in a release build, for now. This covers only the `internal-test` profile. Every other release build must keep refusing the mocks. Review it when the Mobile SDK is integrated.
 
 The mocks run in a release build only if all of these were set when it was built:
 
