@@ -73,7 +73,7 @@ In development, sample conversations are saved on the device so that restarting 
 - The oldest conversations are dropped beyond about 400,000 characters, because Android can't read back values over 2 MB.
 - Unsent messages are not saved.
 
-**Privacy:** the storage is AsyncStorage, which isn't encrypted, so it belongs to the mock adapter and isn't in release bundles. The real history will come from the Mobile SDK. There is one slot on the device. Logging out deletes it, and so does signing in with another number. The mock account ID is a short hash that tells test numbers apart. It isn't a security measure.
+**Privacy:** the storage is AsyncStorage, which isn't encrypted, so it belongs to the mock adapter and isn't in release bundles, except the [internal testing APK](internal-test-apk.md). The real history will come from the Mobile SDK. There is one slot on the device. Logging out deletes it, and so does signing in with another number. The mock account ID is a short hash that tells test numbers apart. It isn't a security measure.
 
 ## Cards
 
@@ -131,7 +131,7 @@ Scroll to the measured content height, not with `FlatList.scrollToEnd`. That met
 
 ## Sample replies
 
-`.env.development` sets `EXPO_PUBLIC_CHAT_MODE=mock`. The mock also needs a development build, and it is left out of release bundles, in the same way as the [authentication mock](authentication-ui.md#production-boundary). Otherwise every message gets "AyyappaAI isn’t available right now."
+`.env.development` sets `EXPO_PUBLIC_CHAT_MODE=mock`. The mock also needs a development build or the [internal testing APK](internal-test-apk.md), and it is left out of other release bundles, in the same way as the [authentication mock](authentication-ui.md#production-boundary). Otherwise every message gets "AyyappaAI isn’t available right now."
 
 Replies are in English, whatever the interface language. They are general background for development, **not reviewed pilgrimage guidance**, and must not be shipped.
 

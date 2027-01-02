@@ -10,6 +10,7 @@
     "backgroundColor": "#111111",
     "icon": "./assets/icon.png",
     "android": {
+      "package": "com.ayyappaai.mobile.internaltest",
       "adaptiveIcon": {
         "backgroundColor": "#111111",
         "foregroundImage": "./assets/adaptive-icon.png"

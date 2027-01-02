@@ -22,7 +22,7 @@ function accountIdFor(phoneNumber: string): string {
  * tokens, keeps no personal details and accepts any phone number.
  */
 export function createMockAuthAdapter(): AuthAdapter {
-  if (!__DEV__) {
+  if (!__DEV__ && process.env.EXPO_PUBLIC_INTERNAL_TEST !== 'true') {
     throw new Error('Mock authentication cannot run in a release build.');
   }
 
