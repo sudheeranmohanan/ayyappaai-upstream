@@ -23,14 +23,12 @@ export interface OtpChallenge {
 export interface AuthSession {
   /** True for development sessions, which prove nothing about identity. */
   isMock: boolean;
+  /** Opaque. Keeps data stored on this device separate for each account. */
+  accountId: string;
 }
 
 export type AuthFailure =
-  | 'unavailable'
-  | 'incorrectCode'
-  | 'expiredCode'
-  | 'resendTooSoon'
-  | 'unknownChallenge';
+  'unavailable' | 'incorrectCode' | 'expiredCode' | 'resendTooSoon' | 'unknownChallenge';
 
 export type AuthResult<T> = { ok: true; value: T } | { ok: false; reason: AuthFailure };
 

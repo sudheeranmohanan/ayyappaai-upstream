@@ -1,16 +1,43 @@
-import type { ConversationAdapter } from '../conversation-adapter';
+import type { ConversationAdapter, ReplyFailure } from '../conversation-adapter';
+import { createMockLocalHistory } from './mock-local-history';
 import { findMockReply } from './mock-replies';
 
 /** Development assumptions, not expected production timings. */
 export const mockConversationConfig = {
   firstChunkMs: 900,
+  slowFirstChunkMs: 6000,
+  timeoutMs: 8000,
   chunkMs: 70,
   wordsPerChunk: 2,
-  /** Sending exactly this text makes the first attempt fail before any text arrives. */
-  failCommand: '/fail',
-  /** Sending exactly this text makes the first attempt stop partway. */
-  interruptCommand: '/interrupt',
+  /** How much of a reply arrives before `/interrupt` cuts it off. */
+  chunksBeforeInterruption: 4,
 } as const;
+
+interface Scenario {
+  firstChunkMs?: number;
+  failure?: { reason: ReplyFailure; afterChunks: number; everyAttempt?: boolean };
+}
+
+/**
+ * Sending one of these as the whole message gives the same result every time. Unless
+ * noted, only the first attempt fails, so trying again succeeds.
+ */
+export const mockScenarios: Readonly<Record<string, Scenario>> = {
+  '/slow': { firstChunkMs: mockConversationConfig.slowFirstChunkMs },
+  '/interrupt': {
+    failure: {
+      reason: 'interrupted',
+      afterChunks: mockConversationConfig.chunksBeforeInterruption,
+    },
+  },
+  '/timeout': {
+    firstChunkMs: mockConversationConfig.timeoutMs,
+    failure: { reason: 'timeout', afterChunks: 0 },
+  },
+  '/fail': { failure: { reason: 'failed', afterChunks: 0 } },
+  /** Fails on every attempt. */
+  '/reject': { failure: { reason: 'rejected', afterChunks: 0, everyAttempt: true } },
+};
 
 /** Resolves after the delay, or at once when the signal aborts. */
 function wait(ms: number, signal: AbortSignal): Promise<void> {
@@ -38,44 +65,41 @@ function splitIntoChunks(text: string): string[] {
   return chunks;
 }
 
-/** DEVELOPMENT ONLY. Streams predefined sample replies. Calls no AI and no network. */
+/**
+ * DEVELOPMENT ONLY. Streams predefined sample replies. Calls no AI and no network, and
+ * remembers nothing between replies: the same request always gets the same reply.
+ */
 export function createMockConversationAdapter(): ConversationAdapter {
-  if (!__DEV__) {
+  if (!__DEV__ && process.env.EXPO_PUBLIC_INTERNAL_TEST !== 'true') {
     throw new Error('Mock conversation cannot run in a release build.');
   }
 
-  const failedOnce = new Set<string>();
-
   return {
     isMock: true,
+    localHistory: createMockLocalHistory(),
 
     async reply(request, onEvent, signal) {
-      const { failCommand, interruptCommand, firstChunkMs, chunkMs } = mockConversationConfig;
-      const command = request.text.trim();
-      const isFirstAttempt = !failedOnce.has(request.replyId);
-      const shouldFail = command === failCommand && isFirstAttempt;
-      const shouldInterrupt = command === interruptCommand && isFirstAttempt;
-      if (shouldFail || shouldInterrupt) {
-        failedOnce.add(request.replyId);
-      }
+      const scenario = mockScenarios[request.text.trim()] ?? {};
+      const failure =
+        request.attempt === 1 || scenario.failure?.everyAttempt ? scenario.failure : undefined;
+      const { text, cards = [] } = findMockReply(request);
+      const chunks = splitIntoChunks(text).slice(0, failure?.afterChunks);
 
-      const { text, card } = findMockReply(request);
-      const chunks = splitIntoChunks(text);
-
-      await wait(firstChunkMs, signal);
-      if (shouldFail) {
-        return { ok: false, reason: 'interrupted' };
-      }
-      for (const [index, chunk] of chunks.entries()) {
-        if (signal.aborted || (shouldInterrupt && index >= 4)) {
-          return { ok: false, reason: 'interrupted' };
+      await wait(scenario.firstChunkMs ?? mockConversationConfig.firstChunkMs, signal);
+      for (const chunk of chunks) {
+        if (signal.aborted) {
+          break;
         }
         onEvent({ type: 'text', text: chunk });
-        await wait(chunkMs, signal);
+        await wait(mockConversationConfig.chunkMs, signal);
       }
-      if (card && !signal.aborted) {
-        onEvent({ type: 'card', card });
+      if (signal.aborted) {
+        return { ok: false, reason: 'interrupted' };
       }
+      if (failure) {
+        return { ok: false, reason: failure.reason };
+      }
+      cards.forEach((card) => onEvent({ type: 'card', card }));
       return { ok: true };
     },
   };

@@ -103,8 +103,8 @@ English (`en`), Malayalam (`ml`), Tamil (`ta`), Hindi (`hi`), Kannada (`kn`), Te
 - **M1:** Expo foundation, design system, welcome screen, localization foundation, Android preview.
 - **M2:** Registration, login and verification UI using isolated mocks; no invented production auth contract.
 - **M3:** Mobile AI Chat Console with progressive replies, history and contextual cards, using isolated mocks.
-- **M4:** SDK-backed authentication and session behavior when approved contract exists.
-- **M5:** Merged into M3. The number is left unused so that M6–M10 keep theirs.
+- **M4:** Conversation reliability (stop, retry, recovery, restored history) and interactive cards, using isolated mocks.
+- **M5:** SDK-backed authentication and session behavior when approved contract exists.
 - **M6:** Conversational trip creation.
 - **M7:** Pilgrim and group management.
 - **M8:** Photos and Trip Workspace.
@@ -115,10 +115,11 @@ For each milestone: inspect, implement only approved scope, run relevant checks,
 
 ## 11. Current checkpoint note
 
-As of 2027-01-01:
+As of 2027-01-02:
 
-- **M1**, **M2** and **M3** are complete in code and promoted through `develop` and `uat` to `main`.
-- Authentication and chat replies are development mocks. Release builds refuse both until the Mobile SDK is integrated.
-- Automated checks pass for all three. **Physical Android testing is not confirmed for any of them.**
+- **M1** to **M4** are complete in code and promoted through `develop` and `uat` to `main`.
+- Authentication and chat replies are development mocks. Release builds refuse both until the Mobile SDK is integrated, except the `internal-test` APK (`docs/engineering/internal-test-apk.md`).
+- The `internal-test` APK is configured but has not been built. It needs an Expo account login.
+- Automated checks pass for all four. The owner reported M3 working on a phone, but **the Android checklists have not been confirmed for any milestone.**
 
 Verify actual repository state before taking further action.
