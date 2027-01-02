@@ -1,7 +1,8 @@
 {
   "expo": {
     "name": "AyyappaAI",
-    "slug": "ayyappaai",
+    "slug": "ayyappa-ai",
+    "owner": "ayyappa-ai",
     "version": "0.1.0",
     "orientation": "portrait",
     "scheme": "ayyappaai",
@@ -32,6 +33,11 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "f98c6c3d-85a7-45ec-91d7-8dd025c6fd35"
+      }
     }
   }
 }
