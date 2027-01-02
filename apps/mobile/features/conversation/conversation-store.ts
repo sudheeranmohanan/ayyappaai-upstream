@@ -1,11 +1,12 @@
+import type { Card, CardInteraction, CardResponse } from '@/integrations/conversation/cards';
 import type {
-  CardKind,
   ConversationAdapter,
   PromptTopic,
   ReplyFailure,
   ReplyResult,
 } from '@/integrations/conversation/conversation-adapter';
 
+import { findResponseProblem, getConversationContext } from './card-rules';
 import { createReplyBuffer } from './reply-buffer';
 
 export interface UserMessage {
@@ -13,16 +14,36 @@ export interface UserMessage {
   role: 'user';
   text: string;
   topic?: PromptTopic;
+  /** Set when this message is an answer to a card. */
+  interaction?: CardInteraction;
 }
 
-export type ReplyStatus = 'responding' | 'complete' | 'stopped' | ReplyFailure;
+/** Before the first reply a conversation is idle, which needs no status of its own. */
+export type ReplyStatus =
+  /** Sent, and nothing has arrived yet. */
+  | 'submitting'
+  | 'responding'
+  | 'completed'
+  /** Stopped by the user. */
+  | 'cancelled'
+  | ReplyFailure;
+
+export interface CardState {
+  card: Card;
+  /** Chosen or entered, but not submitted. */
+  draft?: string;
+  /** Once set, it never changes, so an answer can't be given twice. */
+  response?: CardResponse;
+}
 
 export interface AssistantMessage {
   id: string;
   role: 'assistant';
   text: string;
-  cards: readonly CardKind[];
+  cards: readonly CardState[];
   status: ReplyStatus;
+  /** How many times this reply has been asked for. */
+  attempt: number;
 }
 
 export type Message = UserMessage | AssistantMessage;
@@ -42,7 +63,11 @@ export interface ConversationState {
   /** Changes when the user opens another conversation, not when a new one gets its ID. */
   viewId: number;
   draft: string;
+  /** Saved conversations are still loading, so nothing can be sent yet. */
+  restoring: boolean;
 }
+
+export type SavedConversations = Pick<ConversationState, 'conversations' | 'activeId'>;
 
 export interface ConversationStore {
   getState: () => ConversationState;
@@ -50,6 +75,18 @@ export interface ConversationStore {
   setDraft: (text: string) => void;
   /** Returns false if the message is empty or a reply is still in progress. */
   send: (text: string, topic?: PromptTopic) => boolean;
+  /** Keeps a choice that hasn't been submitted. */
+  setCardDraft: (messageId: string, cardId: string, draft: string) => void;
+  /**
+   * Answers a card in the active conversation's latest reply. `text` is the answer in
+   * words. Returns false if the answer isn't valid or the card can't be answered.
+   */
+  respondToCard: (
+    messageId: string,
+    cardId: string,
+    response: CardResponse,
+    text: string,
+  ) => boolean;
   /** Ends the active conversation's reply and keeps the text received so far. */
   stop: () => void;
   /** Asks again for the active conversation's last reply. */
@@ -57,6 +94,8 @@ export interface ConversationStore {
   startNew: () => void;
   open: (conversationId: string) => void;
   setReducedMotion: (reduced: boolean) => void;
+  /** Finishes restoring. Call once, with null if nothing was saved. */
+  restore: (saved: SavedConversations | null) => void;
   /** Ends every reply in progress. */
   dispose: () => void;
 }
@@ -69,18 +108,40 @@ export function getActiveConversation(state: ConversationState): Conversation | 
 
 export function isResponding(conversation: Conversation | null): boolean {
   const last = conversation?.messages.at(-1);
-  return last?.role === 'assistant' && last.status === 'responding';
+  return last?.role === 'assistant' && isInProgress(last.status);
+}
+
+export function isInProgress(status: ReplyStatus): boolean {
+  return status === 'submitting' || status === 'responding';
+}
+
+export function canRetry(status: ReplyStatus): boolean {
+  return !isInProgress(status) && status !== 'completed' && status !== 'rejected';
+}
+
+interface ConversationStoreOptions {
+  /** True when `restore` will be called. */
+  restoring?: boolean;
 }
 
 /**
- * Conversation state for one signed-in session. It lives in memory only, so it ends
- * with the session and nothing a pilgrim types is written to the device.
+ * Conversation state for one signed-in session. The store itself writes nothing to the
+ * device; see `conversation-history.ts`.
  *
  * A plain store rather than React state: each call sees the result of the one before
  * it, so a double tap can't send twice.
  */
-export function createConversationStore(adapter: ConversationAdapter): ConversationStore {
-  let state: ConversationState = { conversations: [], activeId: null, viewId: 0, draft: '' };
+export function createConversationStore(
+  adapter: ConversationAdapter,
+  { restoring = false }: ConversationStoreOptions = {},
+): ConversationStore {
+  let state: ConversationState = {
+    conversations: [],
+    activeId: null,
+    viewId: 0,
+    draft: '',
+    restoring,
+  };
   let reducedMotion = false;
   let sequence = 0;
   const listeners = new Set<() => void>();
@@ -117,10 +178,20 @@ export function createConversationStore(adapter: ConversationAdapter): Conversat
     });
   };
 
-  const requestReply = async (conversationId: string, replyId: string, question: UserMessage) => {
+  const requestReply = async (
+    conversation: Conversation,
+    reply: AssistantMessage,
+    question: UserMessage,
+  ) => {
+    const conversationId = conversation.id;
+    const replyId = reply.id;
     const controller = new AbortController();
     const buffer = createReplyBuffer(
-      (text) => updateReply(conversationId, replyId, (reply) => ({ text: reply.text + text })),
+      (text) =>
+        updateReply(conversationId, replyId, (current) => ({
+          text: current.text + text,
+          status: 'responding',
+        })),
       () => reducedMotion,
     );
     let finished = false;
@@ -134,14 +205,22 @@ export function createConversationStore(adapter: ConversationAdapter): Conversat
       updateReply(conversationId, replyId, () => ({ status }));
     };
     activeReplies.set(conversationId, () => {
-      finish('stopped');
+      finish('cancelled');
       controller.abort();
     });
 
     let result: ReplyResult;
     try {
       result = await adapter.reply(
-        { conversationId, replyId, text: question.text, topic: question.topic },
+        {
+          conversationId,
+          replyId,
+          attempt: reply.attempt,
+          text: question.text,
+          topic: question.topic,
+          interaction: question.interaction,
+          context: getConversationContext(conversation.messages),
+        },
         (event) => {
           if (finished) {
             return;
@@ -150,7 +229,10 @@ export function createConversationStore(adapter: ConversationAdapter): Conversat
             buffer.push(event.text);
           } else {
             buffer.flush();
-            updateReply(conversationId, replyId, ({ cards }) => ({ cards: [...cards, event.card] }));
+            updateReply(conversationId, replyId, ({ cards }) => ({
+              cards: [...cards, { card: event.card }],
+              status: 'responding',
+            }));
           }
         },
         controller.signal,
@@ -158,8 +240,65 @@ export function createConversationStore(adapter: ConversationAdapter): Conversat
     } catch {
       result = { ok: false, reason: 'interrupted' };
     }
-    finish(result.ok ? 'complete' : result.reason);
+    finish(result.ok ? 'completed' : result.reason);
   };
+
+  /** Adds a message and its empty reply, then asks for the reply. */
+  const ask = (
+    active: Conversation | null,
+    question: Omit<UserMessage, 'id' | 'role'>,
+    draft: string,
+  ) => {
+    const message: UserMessage = { ...question, id: nextId('message'), role: 'user' };
+    const reply: AssistantMessage = {
+      id: nextId('message'),
+      role: 'assistant',
+      text: '',
+      cards: [],
+      status: 'submitting',
+      attempt: 1,
+    };
+    const conversation: Conversation = {
+      id: active?.id ?? nextId('conversation'),
+      title: active?.title ?? question.text.trim().replace(/\s+/g, ' '),
+      messages: [...(active?.messages ?? []), message, reply],
+    };
+    setState({
+      conversations: [
+        conversation,
+        ...state.conversations.filter(({ id }) => id !== conversation.id),
+      ],
+      activeId: conversation.id,
+      draft,
+    });
+    void requestReply(conversation, reply, message);
+  };
+
+  /** The card, if it can be answered now. Older cards expire when the conversation moves on. */
+  const findOpenCard = (messageId: string, cardId: string) => {
+    const conversation = getActiveConversation(state);
+    const message = conversation?.messages.at(-1);
+    if (
+      !conversation ||
+      message?.role !== 'assistant' ||
+      message.id !== messageId ||
+      message.status !== 'completed'
+    ) {
+      return null;
+    }
+    const item = message.cards.find(({ card }) => card.id === cardId);
+    return item && !item.response ? { conversation, message, item } : null;
+  };
+
+  const updateCard = (
+    conversationId: string,
+    messageId: string,
+    cardId: string,
+    changes: Partial<CardState>,
+  ) =>
+    updateReply(conversationId, messageId, ({ cards }) => ({
+      cards: cards.map((item) => (item.card.id === cardId ? { ...item, ...changes } : item)),
+    }));
 
   const switchTo = (activeId: string | null) => {
     if (activeId === state.activeId) {
@@ -185,35 +324,35 @@ export function createConversationStore(adapter: ConversationAdapter): Conversat
 
     send(text, topic) {
       const active = getActiveConversation(state);
-      if (!text.trim() || isResponding(active)) {
+      if (state.restoring || !text.trim() || isResponding(active)) {
         return false;
       }
-      const question: UserMessage = { id: nextId('message'), role: 'user', text, topic };
-      const reply: AssistantMessage = {
-        id: nextId('message'),
-        role: 'assistant',
-        text: '',
-        cards: [],
-        status: 'responding',
-      };
-      const conversation: Conversation = {
-        id: active?.id ?? nextId('conversation'),
-        title: active?.title ?? text.trim().replace(/\s+/g, ' '),
-        messages: [...(active?.messages ?? []), question, reply],
-      };
       if (!active) {
         drafts.delete(NEW_CONVERSATION);
       }
-      setState({
-        conversations: [
-          conversation,
-          ...state.conversations.filter(({ id }) => id !== conversation.id),
-        ],
-        activeId: conversation.id,
-        // A suggested prompt leaves whatever the user was typing alone.
-        draft: topic ? state.draft : '',
-      });
-      void requestReply(conversation.id, reply.id, question);
+      // A suggested prompt leaves whatever the user was typing alone.
+      ask(active, { text, topic }, topic ? state.draft : '');
+      return true;
+    },
+
+    setCardDraft(messageId, cardId, draft) {
+      const open = findOpenCard(messageId, cardId);
+      if (open) {
+        updateCard(open.conversation.id, messageId, cardId, { draft });
+      }
+    },
+
+    respondToCard(messageId, cardId, response, text) {
+      const open = findOpenCard(messageId, cardId);
+      if (!open || findResponseProblem(open.item.card, response)) {
+        return false;
+      }
+      updateCard(open.conversation.id, messageId, cardId, { response });
+      ask(
+        getActiveConversation(state),
+        { text, interaction: { id: `${messageId}:${cardId}`, cardId, response } },
+        state.draft,
+      );
       return true;
     },
 
@@ -231,13 +370,20 @@ export function createConversationStore(adapter: ConversationAdapter): Conversat
         !active ||
         reply?.role !== 'assistant' ||
         question?.role !== 'user' ||
-        reply.status === 'responding' ||
-        reply.status === 'complete'
+        !canRetry(reply.status)
       ) {
         return;
       }
-      updateReply(active.id, reply.id, () => ({ text: '', cards: [], status: 'responding' }));
-      void requestReply(active.id, reply.id, question);
+      // The new attempt replaces the incomplete text, in the same message.
+      const next: AssistantMessage = {
+        ...reply,
+        text: '',
+        cards: [],
+        status: 'submitting',
+        attempt: reply.attempt + 1,
+      };
+      updateReply(active.id, reply.id, () => next);
+      void requestReply(active, next, question);
     },
 
     startNew: () => switchTo(null),
@@ -250,6 +396,23 @@ export function createConversationStore(adapter: ConversationAdapter): Conversat
 
     setReducedMotion(reduced) {
       reducedMotion = reduced;
+    },
+
+    restore(saved) {
+      if (!state.restoring) {
+        return;
+      }
+      const conversations = saved?.conversations ?? [];
+      // New IDs continue after the restored ones, so they stay unique.
+      for (const id of conversations.flatMap((c) => [c.id, ...c.messages.map((m) => m.id)])) {
+        sequence = Math.max(sequence, Number(id.split('-').at(-1)) || 0);
+      }
+      setState({
+        conversations,
+        activeId: conversations.some(({ id }) => id === saved?.activeId) ? saved!.activeId : null,
+        viewId: state.viewId + 1,
+        restoring: false,
+      });
     },
 
     dispose: () => [...activeReplies.values()].forEach((stop) => stop()),

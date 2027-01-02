@@ -57,15 +57,15 @@ These values are development assumptions, set in `mockAuthConfig`. They are not 
 
 The mock runs only when **both** are true:
 
-1. It is a development build (`__DEV__`).
+1. It is a development build (`__DEV__`), or an [internal testing APK](internal-test-apk.md).
 2. `EXPO_PUBLIC_AUTH_MODE` is `mock`. `.env.development` sets this, and `expo start` loads it.
 
 Otherwise the app uses the unavailable adapter, which refuses every request and shows "Sign-in isn’t available right now." A failing real adapter must never switch to the mock.
 
-`__DEV__` is a compile-time `false` in release bundles, so the mock and its code are left out of them. Keep the mock's `require` inside that condition, because a normal `import` would put it back. To check:
+These conditions are decided when the app is built, so the mock and its code are left out of every other release bundle. Keep the mock's `require` inside the condition, because a normal `import` would put it back. To check:
 
 ```bash
-EXPO_PUBLIC_AUTH_MODE=mock npx expo export --platform android --no-minify --no-bytecode
+EXPO_PUBLIC_AUTH_MODE=mock npx expo export --platform android --no-bytecode
 grep -rc "mock-challenge" dist/_expo/static/js/android   # expect 0
 ```
 

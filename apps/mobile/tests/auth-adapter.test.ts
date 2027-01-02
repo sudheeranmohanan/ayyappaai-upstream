@@ -1,9 +1,6 @@
 import type { AuthAdapter } from '@/integrations/auth/auth-adapter';
 import { createAuthAdapter } from '@/integrations/auth/create-auth-adapter';
-import {
-  createMockAuthAdapter,
-  mockAuthConfig,
-} from '@/integrations/auth/mock/mock-auth-adapter';
+import { createMockAuthAdapter, mockAuthConfig } from '@/integrations/auth/mock/mock-auth-adapter';
 
 const request = { purpose: 'login', phoneNumber: '+919876543210' } as const;
 const globals = globalThis as unknown as { __DEV__: boolean };
@@ -34,12 +31,26 @@ describe('mock adapter', () => {
     const { id } = await challenge(adapter);
     expect(await finish(adapter.verifyChallenge(id, mockAuthConfig.code))).toEqual({
       ok: true,
-      value: { isMock: true },
+      value: { isMock: true, accountId: expect.stringMatching(/^mock-account-/) },
     });
     expect(await finish(adapter.verifyChallenge(id, mockAuthConfig.code))).toEqual({
       ok: false,
       reason: 'unknownChallenge',
     });
+  });
+
+  it('tells accounts apart without revealing the number', async () => {
+    const accountFor = async (phoneNumber: string) => {
+      const adapter = createMockAuthAdapter();
+      const issued = await finish(adapter.requestChallenge({ purpose: 'login', phoneNumber }));
+      const result =
+        issued.ok && (await finish(adapter.verifyChallenge(issued.value.id, mockAuthConfig.code)));
+      return result && result.ok ? result.value.accountId : null;
+    };
+    const first = await accountFor('+919876543210');
+    expect(await accountFor('+919876543210')).toBe(first);
+    expect(await accountFor('+919123456780')).not.toBe(first);
+    expect(first).not.toContain('9876543210');
   });
 
   it('rejects a wrong code but keeps the challenge usable', async () => {

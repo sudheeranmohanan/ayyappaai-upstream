@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,18 +10,26 @@ import { useKeyboardVisible } from '@/hooks/use-keyboard-visible';
 import { useUiLanguage } from '@/i18n/ui-language-context';
 import type { PromptTopic } from '@/integrations/conversation/conversation-adapter';
 
+import type { CardActions } from './components/cards/card-view';
 import { ChatHeader } from './components/chat-header';
 import { Composer } from './components/composer';
 import { HistorySheet } from './components/history-sheet';
 import { MessageList, type MessageListHandle } from './components/message-list';
 import { OptionsSheet } from './components/options-sheet';
-import { getActiveConversation, isResponding } from './conversation-store';
+import {
+  getActiveConversation,
+  isInProgress,
+  isResponding,
+  type Message,
+} from './conversation-store';
 import { useConversations } from './use-conversations';
+
+const NO_MESSAGES: readonly Message[] = [];
 
 export function ChatConsoleScreen() {
   const { t } = useUiLanguage();
-  const { logout } = useAuth();
-  const { store, state, isMock } = useConversations();
+  const { session, logout } = useAuth();
+  const { store, state, isMock, endSession } = useConversations(session?.accountId ?? null);
   const insets = useSafeAreaInsets();
   const keyboardVisible = useKeyboardVisible();
   const listRef = useRef<MessageListHandle>(null);
@@ -32,16 +40,32 @@ export function ChatConsoleScreen() {
   const mockNotice = t('chat.mockNotice');
   const closeSheet = () => setSheet(null);
 
-  const send = (text: string, topic?: PromptTopic) => {
-    if (store.send(text, topic)) {
-      listRef.current?.follow();
-    }
-  };
+  const send = useCallback(
+    (text: string, topic?: PromptTopic) => {
+      if (store.send(text, topic)) {
+        listRef.current?.follow();
+      }
+    },
+    [store],
+  );
 
   const retry = useCallback(() => {
     store.retry();
     listRef.current?.follow();
   }, [store]);
+
+  const respondToCard = useCallback<CardActions['onRespond']>(
+    (...answer) => {
+      if (store.respondToCard(...answer)) {
+        listRef.current?.follow();
+      }
+    },
+    [store],
+  );
+  const cardActions = useMemo<CardActions>(
+    () => ({ onDraft: store.setCardDraft, onRespond: respondToCard }),
+    [store, respondToCard],
+  );
 
   // Announced once at the end. Reading every streamed piece aloud would be unusable.
   const last = active?.messages.at(-1);
@@ -53,9 +77,9 @@ export function ChatConsoleScreen() {
     if (!replyId) {
       return;
     }
-    if (replyStatus === 'responding') {
+    if (replyStatus && isInProgress(replyStatus)) {
       awaitedReplyId.current = replyId;
-    } else if (replyStatus === 'complete' && awaitedReplyId.current === replyId) {
+    } else if (replyStatus === 'completed' && awaitedReplyId.current === replyId) {
       awaitedReplyId.current = null;
       AccessibilityInfo.announceForAccessibility(replyReady);
     }
@@ -75,14 +99,19 @@ export function ChatConsoleScreen() {
         onOpenOptions={() => setSheet('options')}
       />
 
-      <MessageList
-        key={state.viewId}
-        ref={listRef}
-        messages={active?.messages ?? []}
-        responding={responding}
-        onPrompt={send}
-        onRetry={retry}
-      />
+      {state.restoring ? (
+        <View style={styles.restoring} />
+      ) : (
+        <MessageList
+          key={state.viewId}
+          ref={listRef}
+          messages={active?.messages ?? NO_MESSAGES}
+          responding={responding}
+          onPrompt={send}
+          onRetry={retry}
+          cardActions={cardActions}
+        />
+      )}
 
       <View
         style={[
@@ -121,7 +150,10 @@ export function ChatConsoleScreen() {
       <OptionsSheet
         visible={sheet === 'options'}
         onClose={closeSheet}
-        onLogout={() => void logout()}
+        onLogout={() => {
+          endSession();
+          void logout();
+        }}
       />
     </KeyboardAvoidingView>
   );
@@ -129,6 +161,7 @@ export function ChatConsoleScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
+  restoring: { flex: 1 },
   footer: {
     width: '100%',
     maxWidth: layout.maxContentWidth,
