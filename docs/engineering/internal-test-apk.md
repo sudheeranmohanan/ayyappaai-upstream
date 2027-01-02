@@ -47,7 +47,9 @@ scripts/publish-apk.sh ayyappaai.apk
 
 The script accepts only a signed `internal-test` APK. It replaces the file in one step, then downloads it from the website to check that it's identical.
 
-It needs an SSH host called `ayyappaai-do` in `~/.ssh/config`, using the key in the Codespaces secret `AYYAPPAAI_DO_SSH_KEY`. A rebuilt Codespace needs this set up again. Keep the key outside the repository.
+It needs an SSH host called `ayyappaai-do` in `~/.ssh/config`, using the key in the Codespaces secret `AYYAPPAAI_DO_SSH_KEY`. In a new or rebuilt Codespace, run `.claude/skills/publish-apk/setup-ssh.sh` from the repository root to set it up. Keep the key outside the repository.
+
+Claude Code follows the whole process with the `publish-apk` skill. Type `/publish-apk`, or ask for a new APK.
 
 - **Go back one build:** the script keeps the replaced file as `~/ayyappaai.previous.apk` on the server. Copy it back to `downloads/ayyappaai.apk`. Phones that already have the newer build must uninstall it first, which deletes its saved chats.
 - **Withdraw the app:** delete `downloads/ayyappaai.apk` in the website folder. Installed copies keep working.
