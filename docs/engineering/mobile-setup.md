@@ -77,7 +77,7 @@ Manrope and DM Sans load at startup. Each Noto Sans font loads when its language
 ## Known limitations
 
 - Sign-in is a development mock. Release builds can't sign in until the Mobile SDK is integrated.
-- Chat replies are samples, and conversations are saved on the device only in development. Release builds can't reply until the Mobile SDK is integrated.
+- Chat replies are samples, and conversations are saved on the device only when the mocks are in use. Release builds can't reply until the Mobile SDK is integrated.
 - The app icon and splash image are placeholders until brand artwork is approved.
 - `package.json` overrides `react-dom` to match Expo's React version. Without it, npm can't resolve the dependencies. Review the override at each SDK upgrade.
-- EAS Build is not configured.
+- EAS Build is configured for the internal testing APK only. See [internal-test-apk.md](internal-test-apk.md). There is no production profile or production app ID yet.

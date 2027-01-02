@@ -117,9 +117,9 @@ For each milestone: inspect, implement only approved scope, run relevant checks,
 
 As of 2027-01-02:
 
-- **M1**, **M2** and **M3** are complete in code and promoted through `develop` and `uat` to `main`.
-- **M4** is implemented on `feature/conversation-enhancements` and awaiting review.
-- Authentication and chat replies are development mocks. Release builds refuse both until the Mobile SDK is integrated.
+- **M1** to **M4** are complete in code and promoted through `develop` and `uat` to `main`.
+- Authentication and chat replies are development mocks. Release builds refuse both until the Mobile SDK is integrated, except the `internal-test` APK (`docs/engineering/internal-test-apk.md`).
+- The `internal-test` APK is configured but has not been built. It needs an Expo account login.
 - Automated checks pass for all four. The owner reported M3 working on a phone, but **the Android checklists have not been confirmed for any milestone.**
 
 Verify actual repository state before taking further action.

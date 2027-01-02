@@ -70,7 +70,7 @@ function splitIntoChunks(text: string): string[] {
  * remembers nothing between replies: the same request always gets the same reply.
  */
 export function createMockConversationAdapter(): ConversationAdapter {
-  if (!__DEV__) {
+  if (!__DEV__ && process.env.EXPO_PUBLIC_INTERNAL_TEST !== 'true') {
     throw new Error('Mock conversation cannot run in a release build.');
   }
 

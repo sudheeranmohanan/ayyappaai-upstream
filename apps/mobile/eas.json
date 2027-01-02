@@ -1,0 +1,20 @@
+{
+  "cli": {
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "internal-test": {
+      "distribution": "internal",
+      "node": "24.22.2",
+      "autoIncrement": true,
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_INTERNAL_TEST": "true",
+        "EXPO_PUBLIC_AUTH_MODE": "mock",
+        "EXPO_PUBLIC_CHAT_MODE": "mock"
+      }
+    }
+  }
+}
