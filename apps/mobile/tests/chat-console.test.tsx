@@ -22,6 +22,7 @@ setUpMockedApp();
 
 const WHOLE_REPLY_MS = 15_000;
 const replyTo = (text: string) => findMockReply({ text }).text;
+const showsReply = (text: string) => screen.getByLabelText(`AyyappaAI: ${replyTo(text)}`);
 const list = () => screen.getByTestId('message-list');
 
 async function openChat() {
@@ -76,7 +77,7 @@ describe('a reply', () => {
     expect(announce).not.toHaveBeenCalled();
 
     await advance(WHOLE_REPLY_MS);
-    expect(screen.getByText(replyTo('xyz'))).toBeOnTheScreen();
+    expect(showsReply('xyz')).toBeOnTheScreen();
     expect(screen.queryByLabelText(en['chat.responding'])).toBeNull();
     expect(announce.mock.calls).toEqual([[en['chat.replyReady']]]);
 
@@ -86,16 +87,16 @@ describe('a reply', () => {
     expect(screen.getAllByLabelText(/^AyyappaAI: /)).toHaveLength(2);
   });
 
-  it('can come from a suggested prompt, with a card that says it is not available', async () => {
+  it('can come from a suggested prompt, with a card whose action is not available', async () => {
     await openChat();
     await type('Message', 'half-typed');
-    await press(en['chat.prompt.plan']);
-    expect(screen.getByLabelText(`You: ${en['chat.prompt.plan']}`)).toBeOnTheScreen();
+    await press(en['chat.prompt.group']);
+    expect(screen.getByLabelText(`You: ${en['chat.prompt.group']}`)).toBeOnTheScreen();
     expect(screen.getByLabelText('Message')).toHaveDisplayValue('half-typed');
     expect(button(en['chat.prompt.about'])).toBeDisabled();
     await advance(WHOLE_REPLY_MS);
-    expect(screen.getByText(en['chat.card.trip.title'])).toBeOnTheScreen();
-    expect(button(en['chat.card.trip.action'])).toBeDisabled();
+    expect(screen.getByText('Pilgrim group')).toBeOnTheScreen();
+    expect(button('Add pilgrims')).toBeDisabled();
     expect(screen.getByText(en['chat.notAvailable'])).toBeOnTheScreen();
   });
 
@@ -110,21 +111,33 @@ describe('a reply', () => {
     expect(screen.getByLabelText(/^AyyappaAI: /).props.accessibilityLabel).toBe(shown);
   });
 
-  it.each([mockConversationConfig.failCommand, mockConversationConfig.interruptCommand])(
-    'recovers from a failure (%s)',
-    async (command) => {
-      await openChat();
-      await send(command);
-      await advance(WHOLE_REPLY_MS);
-      expect(screen.getByText(en['chat.error.interrupted'])).toBeOnTheScreen();
-      expect(screen.getByLabelText(`You: ${command}`)).toBeOnTheScreen();
-      await press('Try again');
-      await advance(WHOLE_REPLY_MS);
-      expect(screen.queryByText(en['chat.error.interrupted'])).toBeNull();
-      expect(screen.getByText(replyTo(command))).toBeOnTheScreen();
-      expect(screen.getAllByLabelText(/^You:/)).toHaveLength(1);
-    },
-  );
+  it.each([
+    ['/fail', 'chat.error.failed'],
+    ['/timeout', 'chat.error.timeout'],
+    ['/interrupt', 'chat.error.interrupted'],
+  ] as const)('recovers from a failure (%s)', async (command, error) => {
+    await openChat();
+    await send(command);
+    await advance(WHOLE_REPLY_MS);
+    expect(screen.getByText(en[error])).toBeOnTheScreen();
+    expect(screen.getByLabelText(`You: ${command}`)).toBeOnTheScreen();
+    await press('Try again');
+    await advance(WHOLE_REPLY_MS);
+    expect(screen.queryByText(en[error])).toBeNull();
+    expect(showsReply(command)).toBeOnTheScreen();
+    expect(screen.getAllByLabelText(/^You:/)).toHaveLength(1);
+  });
+
+  it('offers no retry when asking again would not help', async () => {
+    await openChat();
+    await send('/reject');
+    await advance(WHOLE_REPLY_MS);
+    expect(screen.getByText(en['chat.error.rejected'])).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(button('Send')).toBeDisabled();
+    await type('Message', 'Something else');
+    expect(button('Send')).toBeEnabled();
+  });
 
   it('says so when no assistant is connected', async () => {
     delete process.env.EXPO_PUBLIC_CHAT_MODE;
@@ -230,6 +243,21 @@ describe('scrolling', () => {
     expect(scrollToOffset).toHaveBeenCalledTimes(1);
   });
 
+  it('does not call a card changing height new content', async () => {
+    await openChat();
+    await layoutList();
+    await grow(500);
+    await send('xyz');
+    await advance(WHOLE_REPLY_MS);
+    await grow(1000);
+    await scrollTo(400, 1000);
+    await scrollTo(200, 1000);
+    scrollToOffset.mockClear();
+    await grow(1040);
+    expect(scrollToOffset).not.toHaveBeenCalled();
+    expect(jump()).toBeNull();
+  });
+
   it('is not put off by its own animated scrolling', async () => {
     await openChat();
     await layoutList();
@@ -308,7 +336,7 @@ describe('history', () => {
     await press('xyz first');
     expect(screen.getByLabelText('You: xyz first')).toBeOnTheScreen();
     expect(screen.queryByLabelText('You: xyz second')).toBeNull();
-    expect(screen.getByText(replyTo('xyz'))).toBeOnTheScreen();
+    expect(showsReply('xyz')).toBeOnTheScreen();
     expect(screen.getByTestId('chat-subtitle')).toHaveTextContent('xyz first');
   });
 
