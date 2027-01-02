@@ -8,7 +8,7 @@ import { layout, radii, spacing } from '@/design-system/spacing';
 import { fontLanguageFor } from '@/i18n/script';
 import { useUiLanguage } from '@/i18n/ui-language-context';
 
-import type { Conversation } from '../conversation-store';
+import { canRetry, type Conversation } from '../conversation-store';
 
 interface HistorySheetProps {
   visible: boolean;
@@ -30,6 +30,7 @@ export function HistorySheet({
   const { t } = useUiLanguage();
   const newChat = t('chat.newChat');
   const empty = t('chat.historyEmpty');
+  const incomplete = t('chat.historyIncomplete');
 
   return (
     <BottomSheet
@@ -57,10 +58,13 @@ export function HistorySheet({
         }
         renderItem={({ item }) => {
           const selected = item.id === activeId;
+          const last = item.messages.at(-1);
+          const isIncomplete = last?.role === 'assistant' && canRetry(last.status);
           return (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={item.title}
+              accessibilityHint={isIncomplete ? incomplete.text : undefined}
               accessibilityState={{ selected }}
               onPress={() => {
                 onOpen(item.id);
@@ -68,14 +72,20 @@ export function HistorySheet({
               }}
               style={({ pressed }) => [styles.row, pressed && styles.pressed]}
             >
-              <AppText
-                color={selected ? 'accent' : 'textPrimary'}
-                language={fontLanguageFor(item.title)}
-                numberOfLines={1}
-                style={styles.title}
-              >
-                {item.title}
-              </AppText>
+              <View style={styles.title}>
+                <AppText
+                  color={selected ? 'accent' : 'textPrimary'}
+                  language={fontLanguageFor(item.title)}
+                  numberOfLines={1}
+                >
+                  {item.title}
+                </AppText>
+                {isIncomplete && (
+                  <AppText variant="caption" color="textSecondary" language={incomplete.language}>
+                    {incomplete.text}
+                  </AppText>
+                )}
+              </View>
               {selected && <View style={styles.selectedMark} />}
             </Pressable>
           );

@@ -11,6 +11,7 @@ import type { PromptTopic } from '@/integrations/conversation/conversation-adapt
 
 import type { Message } from '../conversation-store';
 import { useFollowScroll } from '../use-follow-scroll';
+import type { CardActions } from './cards/card-view';
 import { MessageItem } from './message-item';
 import { WelcomePanel } from './welcome-panel';
 
@@ -24,16 +25,26 @@ interface MessageListProps {
   responding: boolean;
   onPrompt: (text: string, topic: PromptTopic) => void;
   onRetry: () => void;
+  cardActions: CardActions;
   ref?: Ref<MessageListHandle>;
 }
 
 /** Mount a new one for each conversation, because it remembers the scroll position. */
-export function MessageList({ messages, responding, onPrompt, onRetry, ref }: MessageListProps) {
+export function MessageList({
+  messages,
+  responding,
+  onPrompt,
+  onRetry,
+  cardActions,
+  ref,
+}: MessageListProps) {
   const { t } = useUiLanguage();
   const reducedMotion = useReducedMotion();
   const listRef = useRef<FlatList<Message>>(null);
-  const { hasUnseen, follow, jumpToLatest, listProps } = useFollowScroll({
+  const { hasUnseen, follow, jumpToLatest, onLastRowLayout, listProps } = useFollowScroll({
     listRef,
+    latest: messages.at(-1),
+    responding,
     startAtEnd: messages.length > 0,
     animated: !reducedMotion,
   });
@@ -50,7 +61,14 @@ export function MessageList({ messages, responding, onPrompt, onRetry, ref }: Me
         data={messages}
         keyExtractor={({ id }) => id}
         renderItem={({ item }) => (
-          <MessageItem message={item} canRetry={item.id === lastId} onRetry={onRetry} />
+          <View onLayout={item.id === lastId ? onLastRowLayout : undefined}>
+            <MessageItem
+              message={item}
+              isLatest={item.id === lastId}
+              onRetry={onRetry}
+              cardActions={cardActions}
+            />
+          </View>
         )}
         ListHeaderComponent={<WelcomePanel onPrompt={onPrompt} disabled={responding} />}
         keyboardShouldPersistTaps="handled"

@@ -10,11 +10,16 @@ import type {
 const NEAR_END = 80;
 /** Allows for rounding when the list is as far down as it goes. */
 const AT_END = 8;
+/** Rows drawn at a time while opening a conversation. */
+const OPENING_BATCH = 50;
 /** Ignores sub-pixel and rounding changes. */
 const MIN_UPWARD_MOVE = 2;
 
 interface FollowScrollOptions {
   listRef: RefObject<FlatList | null>;
+  /** The last message. */
+  latest: unknown;
+  responding: boolean;
   /** True when opening an existing conversation, which starts at its latest message. */
   startAtEnd: boolean;
   animated: boolean;
@@ -27,12 +32,21 @@ interface FollowScrollOptions {
  * streamed piece. App scrolling only ever moves down, so any upward movement came from
  * the user, whether by touch, screen reader or mouse, and turns following off.
  */
-export function useFollowScroll({ listRef, startAtEnd, animated }: FollowScrollOptions) {
+export function useFollowScroll({
+  listRef,
+  latest,
+  responding,
+  startAtEnd,
+  animated,
+}: FollowScrollOptions) {
   const following = useRef(startAtEnd);
-  const positioned = useRef(!startAtEnd);
+  /** True until the last message of a reopened conversation has been drawn. */
+  const [opening, setOpening] = useState(startAtEnd);
   const dragging = useRef(false);
   /** Content grew under the user's finger, when scrolling would have fought them. */
   const missedGrowth = useRef(false);
+  /** The last message when the content last grew. */
+  const measured = useRef(latest);
   const offset = useRef(0);
   const contentHeight = useRef(0);
   const viewportHeight = useRef(0);
@@ -62,8 +76,16 @@ export function useFollowScroll({ listRef, startAtEnd, animated }: FollowScrollO
       scrollToEnd(animated);
     },
 
+    /** Put this on the last row. Unlike the list's own events, it can't come too early. */
+    onLastRowLayout: opening ? () => setOpening(false) : undefined,
+
     listProps: {
       scrollEventThrottle: 16,
+
+      // Rows are drawn in batches from the top. Large ones, with a jump instead of an
+      // animation after each, get to the end of a long conversation without a crawl.
+      maxToRenderPerBatch: opening ? OPENING_BATCH : undefined,
+      updateCellsBatchingPeriod: opening ? 0 : undefined,
 
       onLayout({ nativeEvent }: LayoutChangeEvent) {
         const { height } = nativeEvent.layout;
@@ -77,21 +99,21 @@ export function useFollowScroll({ listRef, startAtEnd, animated }: FollowScrollO
 
       onContentSizeChange(_width: number, height: number) {
         const grew = height > contentHeight.current;
-        const isFirst = contentHeight.current === 0;
+        // Growth between replies, with no new message, is a card changing height.
+        const isNews = contentHeight.current > 0 && (responding || latest !== measured.current);
         contentHeight.current = height;
         if (!grew) {
           return;
         }
+        measured.current = latest;
         if (!following.current) {
-          // The greeting appearing is not news.
-          if (!isFirst) {
+          if (isNews) {
             setHasUnseen(true);
           }
         } else if (dragging.current) {
           missedGrowth.current = true;
         } else {
-          scrollToEnd(animated && positioned.current);
-          positioned.current = true;
+          scrollToEnd(animated && !opening);
         }
       },
 
