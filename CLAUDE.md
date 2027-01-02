@@ -119,7 +119,8 @@ As of 2027-01-02:
 
 - **M1** to **M4** are complete in code and promoted through `develop` and `uat` to `main`.
 - Authentication and chat replies are development mocks. Release builds refuse both until the Mobile SDK is integrated, except the `internal-test` APK (`docs/engineering/internal-test-apk.md`).
-- The `internal-test` APK was built on 2027-01-02 (version code 3). Running it on a phone has not been confirmed. The owner approved its use of mocks, and its public download from ayyappaai.com, as exceptions for now.
-- Automated checks pass for all four. The owner reported M3 working on a phone, but **the Android checklists have not been confirmed for any milestone.**
+- The `internal-test` APK was built on 2027-01-02 (version code 3). The owner confirmed that it opens, logs in, replies and shows the travel date calendar on an Android phone. The owner approved its use of mocks, and its public download from ayyappaai.com, as exceptions for now.
+- After every successful `internal-test` build, publish the APK to the same public link with `apps/mobile/scripts/publish-apk.sh`. The owner gave standing approval for this on 2027-01-02. It covers no other build profile.
+- Automated checks pass for all four. **The full Android checklists have not been confirmed for any milestone.**
 
 Verify actual repository state before taking further action.
